@@ -5,6 +5,8 @@ User-visible changes are recorded here. Versions follow semantic versioning;
 
 ## [Unreleased]
 
+## [0.5.4] - 2026-12-10
+
 ### Fixed
 
 - Ignore partial unique indexes when inferring unconditional uniqueness, and recognize unique subsets of composite foreign keys when determining relationship cardinality.
