@@ -5,6 +5,15 @@ User-visible changes are recorded here. Versions follow semantic versioning;
 
 ## [Unreleased]
 
+### Fixed
+
+- Ignore partial unique indexes when inferring unconditional uniqueness, and recognize unique subsets of composite foreign keys when determining relationship cardinality.
+- Preserve empty-string defaults and decimal precision and scale in Graphviz, Mermaid and PlantUML diagrams.
+
+### Changed
+
+- Require patched Symfony 7.4.24 or 8.1.12 components and exclude affected Doctrine bridge versions. Refresh locked Symfony dependencies to 8.2.0.
+
 ## [0.5.3] - 2026-11-23
 
 ### Changed

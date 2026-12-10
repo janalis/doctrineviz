@@ -48,6 +48,26 @@ final class SchemaExporterTest extends TestCase
         );
     }
 
+    #[DataProvider('formats')]
+    public function testDefaultsAndDecimalDetailsSurviveEveryFormat(SourceFormat $format, string $snapshot): void
+    {
+        $connection = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection->executeStatement(
+            "CREATE TABLE details (empty_value VARCHAR(20) DEFAULT '', absent_value VARCHAR(20), amount DECIMAL(12,4), whole DECIMAL(6,0))",
+        );
+        $schema = $connection->createSchemaManager()->introspectSchema();
+        self::assertSame("''", ColumnDefault::of($schema->getTable('details')->getColumn('empty_value')));
+        self::assertSame('', ColumnDefault::of($schema->getTable('details')->getColumn('absent_value')));
+        $source = new SchemaExporter()->source($schema, $format, false, false);
+        self::assertStringContainsString('decimal(12,4)', $source);
+        self::assertStringContainsString('decimal(6,0)', $source);
+        self::assertStringContainsString($format === SourceFormat::Dot ? '&apos;&apos;' : "default ''", $source);
+        self::assertStringContainsString(
+            '<svg',
+            new Viz(engine: Engine::Native)->render($source, $format, Format::Svg)->bytes,
+        );
+    }
+
     public function testDotIsTheDefaultAndInferenceReachesEveryFormat(): void
     {
         $exporter = new SchemaExporter();

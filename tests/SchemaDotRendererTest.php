@@ -46,6 +46,17 @@ final class SchemaDotRendererTest extends TestCase
         self::assertStringContainsString('<svg', $process->getOutput());
     }
 
+    public function testEmptyDefaultsAndDecimalDetails(): void
+    {
+        $connection = \Doctrine\DBAL\DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        $connection->executeStatement(
+            "CREATE TABLE details (empty_value VARCHAR(20) DEFAULT '', absent_value VARCHAR(20), amount DECIMAL(12,4))",
+        );
+        $dot = new SchemaDotRenderer()->render($connection->createSchemaManager()->introspectSchema());
+        self::assertStringContainsString('decimal(12,4)', $dot);
+        self::assertStringContainsString('&apos;&apos;', $dot);
+    }
+
     public function testUnusualIdentifiersCustomTypesAndDefaultsAreSafe(): void
     {
         Type::addType('custom_text', StringType::class);

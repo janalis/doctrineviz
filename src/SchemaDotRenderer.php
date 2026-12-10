@@ -53,9 +53,12 @@ final class SchemaDotRenderer
                 };
                 $type = $column->getTypeName();
                 $length = $column->getLength();
-                if ($length !== null) {
-                    $type .= '(' . $length . ')';
-                }
+                $precision = $column->getPrecision();
+                $type .= match (true) {
+                    $length !== null => '(' . $length . ')',
+                    $type === 'decimal' && $precision !== null => '(' . $precision . ',' . $column->getScale() . ')',
+                    default => '',
+                };
                 $lines[] = sprintf(
                     '      <TR><TD ALIGN="LEFT" PORT="%s">%s</TD><TD ALIGN="LEFT">%s</TD><TD ALIGN="LEFT">%s</TD><TD ALIGN="LEFT">%s</TD></TR>',
                     $port,
