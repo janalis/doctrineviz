@@ -65,9 +65,12 @@ final class SchemaEntityDiagram
         $name = $column->getObjectName()->toString();
         $type = $column->getTypeName();
         $length = $column->getLength();
-        if ($length !== null) {
-            $type .= '(' . $length . ')';
-        }
+        $precision = $column->getPrecision();
+        $type .= match (true) {
+            $length !== null => '(' . $length . ')',
+            $type === 'decimal' && $precision !== null => '(' . $precision . ',' . $column->getScale() . ')',
+            default => '',
+        };
         $keys = array_keys(array_filter([
             Key::Primary->value => in_array($name, $primary, true),
             Key::Foreign->value => in_array($name, $foreign, true),
@@ -100,12 +103,10 @@ final class SchemaEntityDiagram
             return new Relationship($from, $to, Cardinality::ZeroOrMore, Cardinality::ZeroOrOne, false);
         }
         $columns = array_column($link->columns, 0);
-        sort($columns);
-        $unique = array_any(self::uniqueSets($link->from), static function (array $set) use ($columns): bool {
-            sort($set);
-
-            return $set === $columns;
-        });
+        $unique = array_any(
+            self::uniqueSets($link->from),
+            static fn(array $set): bool => array_diff($set, $columns) === [],
+        );
         $required = array_all($columns, static fn(string $column): bool => $link
             ->from
             ->getColumn($column)
@@ -135,7 +136,7 @@ final class SchemaEntityDiagram
         $sets = [];
         $unique = array_filter(
             $table->getIndexes(),
-            static fn(Index $index): bool => $index->getType() === IndexType::UNIQUE,
+            static fn(Index $index): bool => $index->getType() === IndexType::UNIQUE && $index->getPredicate() === null,
         );
         foreach ($unique as $index) {
             $sets[] = array_map(static fn(IndexedColumn $column): string => $column

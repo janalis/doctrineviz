@@ -18,6 +18,7 @@ final class ColumnDefault
         $default = $column->getDefault();
 
         return match ($default) {
+            '' => "''",
             true => 'true',
             false => 'false',
             default => (string) $default,

@@ -179,6 +179,101 @@ final class SchemaEntityDiagramTest extends TestCase
         );
     }
 
+    public function testUniqueSubsetMakesACompositeForeignKeyOneToOne(): void
+    {
+        $parent = Table::editor()
+            ->setUnquotedName('parent')
+            ->setColumns(
+                Column::editor()->setUnquotedName('a')->setTypeName('integer')->create(),
+                Column::editor()->setUnquotedName('b')->setTypeName('integer')->create(),
+            )
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('a', 'b')->create())
+            ->create();
+        $child = Table::editor()
+            ->setUnquotedName('child')
+            ->setColumns(
+                Column::editor()->setUnquotedName('a')->setTypeName('integer')->create(),
+                Column::editor()->setUnquotedName('b')->setTypeName('integer')->create(),
+            )
+            ->setUniqueConstraints(
+                UniqueConstraint::editor()->setUnquotedName('uniq_a')->setUnquotedColumnNames('a')->create(),
+            )
+            ->addForeignKeyConstraint(
+                ForeignKeyConstraint::editor()
+                    ->setUnquotedReferencedTableName('parent')
+                    ->setUnquotedReferencingColumnNames('a', 'b')
+                    ->setUnquotedReferencedColumnNames('a', 'b')
+                    ->create(),
+            )
+            ->create();
+
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$parent, $child]), false, false);
+
+        self::assertSame(Cardinality::ZeroOrOne, $diagram->relationships[0]->fromCardinality);
+    }
+
+    public function testPartialUniqueIndexDoesNotPromiseGlobalUniqueness(): void
+    {
+        $parent = Table::editor()
+            ->setUnquotedName('parent')
+            ->setColumns(Column::editor()->setUnquotedName('id')->setTypeName('integer')->create())
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create())
+            ->create();
+        $child = Table::editor()
+            ->setUnquotedName('child')
+            ->setColumns(
+                Column::editor()->setUnquotedName('parent_id')->setTypeName('integer')->create(),
+                Column::editor()->setUnquotedName('active')->setTypeName('boolean')->create(),
+            )
+            ->setIndexes(
+                Index::editor()
+                    ->setUnquotedName('uniq_active')
+                    ->setType(IndexType::UNIQUE)
+                    ->setUnquotedColumnNames('parent_id')
+                    ->setPredicate('active = true')
+                    ->create(),
+            )
+            ->addForeignKeyConstraint(
+                ForeignKeyConstraint::editor()
+                    ->setUnquotedReferencedTableName('parent')
+                    ->setUnquotedReferencingColumnNames('parent_id')
+                    ->setUnquotedReferencedColumnNames('id')
+                    ->create(),
+            )
+            ->create();
+
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$parent, $child]), false, false);
+
+        self::assertSame(Cardinality::ZeroOrMore, $diagram->relationships[0]->fromCardinality);
+        self::assertSame([Key::Foreign], $diagram->entities[1]->attributes[0]->keys);
+    }
+
+    public function testDecimalPrecisionAndScaleArePreserved(): void
+    {
+        $table = Table::editor()
+            ->setUnquotedName('price')
+            ->setColumns(
+                Column::editor()
+                    ->setUnquotedName('amount')
+                    ->setTypeName('decimal')
+                    ->setPrecision(12)
+                    ->setScale(4)
+                    ->create(),
+                Column::editor()
+                    ->setUnquotedName('whole')
+                    ->setTypeName('decimal')
+                    ->setPrecision(6)
+                    ->setScale(0)
+                    ->create(),
+            )
+            ->create();
+
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$table]), false, false);
+
+        self::assertSame('decimal(12,4)', $diagram->entities[0]->attributes[0]->type);
+        self::assertSame('decimal(6,0)', $diagram->entities[0]->attributes[1]->type);
+    }
+
     public function testInferredLinksPromiseNothing(): void
     {
         self::assertEquals(
