@@ -5,6 +5,8 @@ User-visible changes are recorded here. Versions follow semantic versioning;
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-10
+
 ### Fixed
 
 - Resolve mixed-case constraint column references consistently when displaying keys and determining relationship cardinality.
