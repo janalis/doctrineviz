@@ -5,6 +5,14 @@ User-visible changes are recorded here. Versions follow semantic versioning;
 
 ## [Unreleased]
 
+### Fixed
+
+- Resolve mixed-case constraint column references consistently when displaying keys and determining relationship cardinality.
+
+### Changed
+
+- Label Mermaid and PlantUML relationships with their ordered local and referenced column pairs.
+
 ## [0.5.4] - 2026-12-10
 
 ### Fixed

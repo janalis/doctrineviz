@@ -15,6 +15,6 @@ entity book {
   published : boolean // NOT NULL, default true
   price : decimal // NOT NULL, default 1.25
 }
-book }o..|| author
-book |o--|| book
+book }o..|| author : author_id -> id, author_region -> region
+book |o--|| book : id -> id
 @enduml

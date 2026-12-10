@@ -10,8 +10,6 @@ use Doctrine\DBAL\Schema\PrimaryKeyConstraint;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Schema\TableEditor;
-use Doctrine\DBAL\Types\StringType;
-use Doctrine\DBAL\Types\Type;
 use Janalis\Doctrineviz\ColumnDefault;
 use Janalis\Doctrineviz\SchemaDotRenderer;
 use Janalis\Doctrineviz\SchemaLink;
@@ -59,7 +57,6 @@ final class SchemaDotRendererTest extends TestCase
 
     public function testUnusualIdentifiersCustomTypesAndDefaultsAreSafe(): void
     {
-        Type::addType('custom_text', StringType::class);
         $column = Column::editor()
             ->setQuotedName('select : "value" <&>')
             ->setTypeName('custom_text')

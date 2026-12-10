@@ -67,6 +67,9 @@ nullability and default. A foreign key is a relationship from the referencing ta
 - to exactly one (`||`) when none of its columns is nullable, else to zero or one (`o|`);
 - solid when its columns are part of the primary key (identifying), dashed otherwise.
 
+Relationship labels list local and referenced column pairs, such as
+`author_id -> id`; composite pairs retain constraint order and are separated by commas.
+
 Inferred Gedmo links are dashed, from many to zero or one. A `.mmd` or `.mermaid`
 output picks Mermaid, and a `.puml`, `.plantuml` or `.pu` output PlantUML.
 

@@ -30,14 +30,14 @@ final class SchemaDotRenderer
                 '      <TR><TD BGCOLOR="lightgray" COLSPAN="4"><B>'
                 . $this->escape($table->getObjectName()->toString())
                 . '</B></TD></TR>';
-            $primaryColumns = array_map(
-                static fn(UnqualifiedName $name): string => $name->toString(),
-                $table->getPrimaryKeyConstraint()?->getColumnNames() ?? [],
-            );
+            $primaryColumns = array_map(static fn(UnqualifiedName $name): string => $table
+                ->getColumn($name->toString())
+                ->getObjectName()
+                ->toString(), $table->getPrimaryKeyConstraint()?->getColumnNames() ?? []);
             $foreignColumns = [];
             foreach ($table->getForeignKeys() as $foreignKey) {
                 foreach ($foreignKey->getReferencingColumnNames() as $name) {
-                    $foreignColumns[] = $name->toString();
+                    $foreignColumns[] = $table->getColumn($name->toString())->getObjectName()->toString();
                 }
             }
 

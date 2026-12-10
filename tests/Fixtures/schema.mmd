@@ -15,5 +15,5 @@ erDiagram
         boolean published "NOT NULL, default true"
         decimal price "NOT NULL, default 1.25"
     }
-    book }o..|| author : ""
-    book |o--|| book : ""
+    book }o..|| author : "author_id -> id, author_region -> region"
+    book |o--|| book : "id -> id"
