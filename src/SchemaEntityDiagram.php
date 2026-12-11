@@ -41,7 +41,7 @@ final class SchemaEntityDiagram
         $foreign = [];
         foreach ($table->getForeignKeys() as $foreignKey) {
             foreach ($foreignKey->getReferencingColumnNames() as $name) {
-                $foreign[] = $name->toString();
+                $foreign[] = $table->getColumn($name->toString())->getObjectName()->toString();
             }
         }
         $unique = array_merge(...array_filter(
@@ -65,9 +65,12 @@ final class SchemaEntityDiagram
         $name = $column->getObjectName()->toString();
         $type = $column->getTypeName();
         $length = $column->getLength();
-        if ($length !== null) {
-            $type .= '(' . $length . ')';
-        }
+        $precision = $column->getPrecision();
+        $type .= match (true) {
+            $length !== null => '(' . $length . ')',
+            $type === 'decimal' && $precision !== null => '(' . $precision . ',' . $column->getScale() . ')',
+            default => '',
+        };
         $keys = array_keys(array_filter([
             Key::Primary->value => in_array($name, $primary, true),
             Key::Foreign->value => in_array($name, $foreign, true),
@@ -97,15 +100,24 @@ final class SchemaEntityDiagram
         $from = $link->from->getObjectName()->toString();
         $to = $link->to->getObjectName()->toString();
         if ($link->inferred) {
-            return new Relationship($from, $to, Cardinality::ZeroOrMore, Cardinality::ZeroOrOne, false);
+            return new Relationship(
+                $from,
+                $to,
+                Cardinality::ZeroOrMore,
+                Cardinality::ZeroOrOne,
+                false,
+                self::label($link),
+            );
         }
-        $columns = array_column($link->columns, 0);
-        sort($columns);
-        $unique = array_any(self::uniqueSets($link->from), static function (array $set) use ($columns): bool {
-            sort($set);
-
-            return $set === $columns;
-        });
+        $columns = array_map(static fn(array $pair): string => $link
+            ->from
+            ->getColumn($pair[0])
+            ->getObjectName()
+            ->toString(), $link->columns);
+        $unique = array_any(
+            self::uniqueSets($link->from),
+            static fn(array $set): bool => array_diff($set, $columns) === [],
+        );
         $required = array_all($columns, static fn(string $column): bool => $link
             ->from
             ->getColumn($column)
@@ -117,16 +129,22 @@ final class SchemaEntityDiagram
             $unique ? Cardinality::ZeroOrOne : Cardinality::ZeroOrMore,
             $required ? Cardinality::ExactlyOne : Cardinality::ZeroOrOne,
             array_diff($columns, self::primary($link->from)) === [],
+            self::label($link),
         );
+    }
+
+    private static function label(SchemaLink $link): string
+    {
+        return implode(', ', array_map(static fn(array $pair): string => $pair[0] . ' -> ' . $pair[1], $link->columns));
     }
 
     /** @return list<string> */
     private static function primary(Table $table): array
     {
-        return array_map(
-            static fn(UnqualifiedName $name): string => $name->toString(),
-            $table->getPrimaryKeyConstraint()?->getColumnNames() ?? [],
-        );
+        return array_map(static fn(UnqualifiedName $name): string => $table
+            ->getColumn($name->toString())
+            ->getObjectName()
+            ->toString(), $table->getPrimaryKeyConstraint()?->getColumnNames() ?? []);
     }
 
     /** @return list<list<string>> the column sets of the table's unique indexes and constraints */
@@ -135,18 +153,22 @@ final class SchemaEntityDiagram
         $sets = [];
         $unique = array_filter(
             $table->getIndexes(),
-            static fn(Index $index): bool => $index->getType() === IndexType::UNIQUE,
+            static fn(Index $index): bool => $index->getType() === IndexType::UNIQUE && $index->getPredicate() === null,
         );
         foreach ($unique as $index) {
             $sets[] = array_map(static fn(IndexedColumn $column): string => $column
                 ->getColumnName()
                 ->toString(), $index->getIndexedColumns());
+            $sets[array_key_last($sets)] = array_map(static fn(string $name): string => $table
+                ->getColumn($name)
+                ->getObjectName()
+                ->toString(), $sets[array_key_last($sets)]);
         }
         foreach ($table->getUniqueConstraints() as $constraint) {
-            $sets[] = array_map(
-                static fn(UnqualifiedName $name): string => $name->toString(),
-                $constraint->getColumnNames(),
-            );
+            $sets[] = array_map(static fn(UnqualifiedName $name): string => $table
+                ->getColumn($name->toString())
+                ->getObjectName()
+                ->toString(), $constraint->getColumnNames());
         }
 
         return $sets;

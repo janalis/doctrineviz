@@ -32,6 +32,36 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(SchemaLink::class)]
 final class SchemaEntityDiagramTest extends TestCase
 {
+    public function testMixedCaseReferencesResolveToTheSameColumn(): void
+    {
+        $table = Table::editor()
+            ->setUnquotedName('example')
+            ->setColumns(Column::editor()->setUnquotedName('ID')->setTypeName('integer')->create())
+            ->setIndexes(
+                Index::editor()
+                    ->setUnquotedName('unique_id')
+                    ->setType(IndexType::UNIQUE)
+                    ->setUnquotedColumnNames('id')
+                    ->create(),
+            )
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('ID')->create())
+            ->addForeignKeyConstraint(
+                ForeignKeyConstraint::editor()
+                    ->setUnquotedReferencedTableName('example')
+                    ->setUnquotedReferencingColumnNames('id')
+                    ->setUnquotedReferencedColumnNames('id')
+                    ->create(),
+            )
+            ->create();
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$table]), false, false);
+        self::assertSame([Key::Primary, Key::Foreign], $diagram->entities[0]->attributes[0]->keys);
+        self::assertSame(Cardinality::ZeroOrOne, $diagram->relationships[0]->fromCardinality);
+        self::assertTrue($diagram->relationships[0]->identifying);
+        $table = $table->edit()->dropPrimaryKeyConstraint()->create();
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$table]), false, false);
+        self::assertSame([Key::Foreign, Key::Unique], $diagram->entities[0]->attributes[0]->keys);
+    }
+
     public function testTablesBecomeEntitiesListingTheirColumns(): void
     {
         $diagram = new SchemaEntityDiagram()->build(Schemas::example(), false, false);
@@ -70,9 +100,16 @@ final class SchemaEntityDiagramTest extends TestCase
         self::assertEquals(
             [
                 // Not unique, not nullable, not part of the primary key.
-                new Relationship('book', 'author', Cardinality::ZeroOrMore, Cardinality::ExactlyOne, false),
+                new Relationship(
+                    'book',
+                    'author',
+                    Cardinality::ZeroOrMore,
+                    Cardinality::ExactlyOne,
+                    false,
+                    'author_id -> id, author_region -> region',
+                ),
                 // The primary key itself: one to one, and identifying.
-                new Relationship('book', 'book', Cardinality::ZeroOrOne, Cardinality::ExactlyOne, true),
+                new Relationship('book', 'book', Cardinality::ZeroOrOne, Cardinality::ExactlyOne, true, 'id -> id'),
             ],
             new SchemaEntityDiagram()->build(Schemas::example(), false, false)->relationships,
         );
@@ -170,13 +207,129 @@ final class SchemaEntityDiagramTest extends TestCase
         self::assertEquals(
             [
                 // Unique in that order or another, and one of them nullable.
-                new Relationship('pet', 'owner', Cardinality::ZeroOrOne, Cardinality::ZeroOrOne, false),
+                new Relationship(
+                    'pet',
+                    'owner',
+                    Cardinality::ZeroOrOne,
+                    Cardinality::ZeroOrOne,
+                    false,
+                    'owner_code -> code, owner_id -> id',
+                ),
                 // An ordinary index makes no column unique.
-                new Relationship('pet', 'owner', Cardinality::ZeroOrMore, Cardinality::ExactlyOne, false),
-                new Relationship('collar', 'owner', Cardinality::ZeroOrOne, Cardinality::ExactlyOne, false),
+                new Relationship(
+                    'pet',
+                    'owner',
+                    Cardinality::ZeroOrMore,
+                    Cardinality::ExactlyOne,
+                    false,
+                    'name -> code',
+                ),
+                new Relationship(
+                    'collar',
+                    'owner',
+                    Cardinality::ZeroOrOne,
+                    Cardinality::ExactlyOne,
+                    false,
+                    'owner_id -> id, owner_code -> code',
+                ),
             ],
             $diagram->relationships,
         );
+    }
+
+    public function testUniqueSubsetMakesACompositeForeignKeyOneToOne(): void
+    {
+        $parent = Table::editor()
+            ->setUnquotedName('parent')
+            ->setColumns(
+                Column::editor()->setUnquotedName('a')->setTypeName('integer')->create(),
+                Column::editor()->setUnquotedName('b')->setTypeName('integer')->create(),
+            )
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('a', 'b')->create())
+            ->create();
+        $child = Table::editor()
+            ->setUnquotedName('child')
+            ->setColumns(
+                Column::editor()->setUnquotedName('a')->setTypeName('integer')->create(),
+                Column::editor()->setUnquotedName('b')->setTypeName('integer')->create(),
+            )
+            ->setUniqueConstraints(
+                UniqueConstraint::editor()->setUnquotedName('uniq_a')->setUnquotedColumnNames('a')->create(),
+            )
+            ->addForeignKeyConstraint(
+                ForeignKeyConstraint::editor()
+                    ->setUnquotedReferencedTableName('parent')
+                    ->setUnquotedReferencingColumnNames('a', 'b')
+                    ->setUnquotedReferencedColumnNames('a', 'b')
+                    ->create(),
+            )
+            ->create();
+
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$parent, $child]), false, false);
+
+        self::assertSame(Cardinality::ZeroOrOne, $diagram->relationships[0]->fromCardinality);
+    }
+
+    public function testPartialUniqueIndexDoesNotPromiseGlobalUniqueness(): void
+    {
+        $parent = Table::editor()
+            ->setUnquotedName('parent')
+            ->setColumns(Column::editor()->setUnquotedName('id')->setTypeName('integer')->create())
+            ->setPrimaryKeyConstraint(PrimaryKeyConstraint::editor()->setUnquotedColumnNames('id')->create())
+            ->create();
+        $child = Table::editor()
+            ->setUnquotedName('child')
+            ->setColumns(
+                Column::editor()->setUnquotedName('parent_id')->setTypeName('integer')->create(),
+                Column::editor()->setUnquotedName('active')->setTypeName('boolean')->create(),
+            )
+            ->setIndexes(
+                Index::editor()
+                    ->setUnquotedName('uniq_active')
+                    ->setType(IndexType::UNIQUE)
+                    ->setUnquotedColumnNames('parent_id')
+                    ->setPredicate('active = true')
+                    ->create(),
+            )
+            ->addForeignKeyConstraint(
+                ForeignKeyConstraint::editor()
+                    ->setUnquotedReferencedTableName('parent')
+                    ->setUnquotedReferencingColumnNames('parent_id')
+                    ->setUnquotedReferencedColumnNames('id')
+                    ->create(),
+            )
+            ->create();
+
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$parent, $child]), false, false);
+
+        self::assertSame(Cardinality::ZeroOrMore, $diagram->relationships[0]->fromCardinality);
+        self::assertSame([Key::Foreign], $diagram->entities[1]->attributes[0]->keys);
+    }
+
+    public function testDecimalPrecisionAndScaleArePreserved(): void
+    {
+        $table = Table::editor()
+            ->setUnquotedName('price')
+            ->setColumns(
+                Column::editor()
+                    ->setUnquotedName('amount')
+                    ->setTypeName('decimal')
+                    ->setPrecision(12)
+                    ->setScale(4)
+                    ->create(),
+                Column::editor()
+                    ->setUnquotedName('whole')
+                    ->setTypeName('decimal')
+                    ->setPrecision(6)
+                    ->setScale(0)
+                    ->create(),
+            )
+            ->create();
+
+        $diagram = new SchemaEntityDiagram()->build(new Schema([$table]), false, false);
+
+        self::assertSame('decimal(12,4)', $diagram->entities[0]->attributes[0]->type);
+        self::assertSame('decimal(6,0)', $diagram->entities[0]->attributes[1]->type);
     }
 
     public function testInferredLinksPromiseNothing(): void
@@ -188,11 +341,19 @@ final class SchemaEntityDiagramTest extends TestCase
                 Cardinality::ZeroOrMore,
                 Cardinality::ZeroOrOne,
                 false,
+                'foreign_key -> id',
             )],
             new SchemaEntityDiagram()->build(Schemas::translations(), true, false)->relationships,
         );
         self::assertEquals(
-            [new Relationship('article_log', 'article', Cardinality::ZeroOrMore, Cardinality::ZeroOrOne, false)],
+            [new Relationship(
+                'article_log',
+                'article',
+                Cardinality::ZeroOrMore,
+                Cardinality::ZeroOrOne,
+                false,
+                'object_id -> id',
+            )],
             new SchemaEntityDiagram()->build(Schemas::logs(), false, true)->relationships,
         );
         self::assertSame([], new SchemaEntityDiagram()->build(Schemas::logs(), false, false)->relationships);

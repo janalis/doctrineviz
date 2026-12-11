@@ -30,14 +30,14 @@ final class SchemaDotRenderer
                 '      <TR><TD BGCOLOR="lightgray" COLSPAN="4"><B>'
                 . $this->escape($table->getObjectName()->toString())
                 . '</B></TD></TR>';
-            $primaryColumns = array_map(
-                static fn(UnqualifiedName $name): string => $name->toString(),
-                $table->getPrimaryKeyConstraint()?->getColumnNames() ?? [],
-            );
+            $primaryColumns = array_map(static fn(UnqualifiedName $name): string => $table
+                ->getColumn($name->toString())
+                ->getObjectName()
+                ->toString(), $table->getPrimaryKeyConstraint()?->getColumnNames() ?? []);
             $foreignColumns = [];
             foreach ($table->getForeignKeys() as $foreignKey) {
                 foreach ($foreignKey->getReferencingColumnNames() as $name) {
-                    $foreignColumns[] = $name->toString();
+                    $foreignColumns[] = $table->getColumn($name->toString())->getObjectName()->toString();
                 }
             }
 
@@ -53,9 +53,12 @@ final class SchemaDotRenderer
                 };
                 $type = $column->getTypeName();
                 $length = $column->getLength();
-                if ($length !== null) {
-                    $type .= '(' . $length . ')';
-                }
+                $precision = $column->getPrecision();
+                $type .= match (true) {
+                    $length !== null => '(' . $length . ')',
+                    $type === 'decimal' && $precision !== null => '(' . $precision . ',' . $column->getScale() . ')',
+                    default => '',
+                };
                 $lines[] = sprintf(
                     '      <TR><TD ALIGN="LEFT" PORT="%s">%s</TD><TD ALIGN="LEFT">%s</TD><TD ALIGN="LEFT">%s</TD><TD ALIGN="LEFT">%s</TD></TR>',
                     $port,
