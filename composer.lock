@@ -1149,16 +1149,16 @@
         },
         {
             "name": "symfony/dependency-injection",
-            "version": "v8.2.0",
+            "version": "v8.2.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/symfony/dependency-injection.git",
-                "reference": "52cd089850293e423f640a79a2dea81405ecc710"
+                "reference": "2a42399d7a28543b6791ab13122508ee37e81723"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/symfony/dependency-injection/zipball/52cd089850293e423f640a79a2dea81405ecc710",
-                "reference": "52cd089850293e423f640a79a2dea81405ecc710",
+                "url": "https://api.github.com/repos/symfony/dependency-injection/zipball/2a42399d7a28543b6791ab13122508ee37e81723",
+                "reference": "2a42399d7a28543b6791ab13122508ee37e81723",
                 "shasum": ""
             },
             "require": {
@@ -1209,7 +1209,7 @@
             "description": "Allows you to standardize and centralize the way objects are constructed in your application",
             "homepage": "https://symfony.com",
             "support": {
-                "source": "https://github.com/symfony/dependency-injection/tree/v8.2.0"
+                "source": "https://github.com/symfony/dependency-injection/tree/v8.2.1"
             },
             "funding": [
                 {
@@ -1229,7 +1229,7 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-26T07:29:52+00:00"
+            "time": "2026-12-10T11:47:39+00:00"
         },
         {
             "name": "symfony/deprecation-contracts",
